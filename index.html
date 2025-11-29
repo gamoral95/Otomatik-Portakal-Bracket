@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Portakal Futbol - Otomatik Portakal Bracket</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    /* Genel görünüm */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+      background:
+        radial-gradient(circle at 10% 20%, rgba(255, 165, 0, 0.18) 0, rgba(255, 165, 0, 0) 55%),
+        radial-gradient(circle at 90% 80%, rgba(255, 165, 0, 0.2) 0, rgba(255, 165, 0, 0) 55%),
+        linear-gradient(135deg, #064420, #137f48);
+      color: #fdfdfd;
+      min-height: 100vh;
+      overflow-x: auto;
+    }
+
+    body::before {
+      /* Arka planda futbol oynayan güler yüzlü portakal hissi */
+      content: "⚽🍊";
+      position: fixed;
+      bottom: 7%;
+      right: 8%;
+      font-size: 80px;
+      opacity: 0.16;
+      pointer-events: none;
+      transform: rotate(-12deg);
+      filter: drop-shadow(0 0 8px rgba(0,0,0,0.35));
+    }
+
+    #app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      backdrop-filter: blur(10px);
+      background: linear-gradient(
+        to right,
+        rgba(0, 0, 0, 0.55),
+        rgba(0, 0, 0, 0.25)
+      );
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .title-block h1 span.logo-emoji {
+      font-size: 24px;
+    }
+
+    .title-block .subtitle {
+      margin: 0;
+      font-size: 13px;
+      opacity: 0.85;
+    }
+
+    .champion-banner {
+      font-size: 14px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .controls-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f7f7f7;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.08s ease,
+        box-shadow 0.15s ease;
+      box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    }
+
+    button span.emoji {
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    button:active {
+      transform: translateY(0);
+      box-shadow: 0 0 0 rgba(0, 0, 0, 0.15);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #ffb347, #ff7b00);
+      color: #1c1204;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: linear-gradient(135deg, #ffd27e, #ff962a);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      padding: 14px;
+      overflow: auto;
+    }
+
+    #bracket-wrapper {
+      width: 100%;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 12px 14px 18px;
+      border-radius: 22px;
+      background: rgba(0, 0, 0, 0.36);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #bracket-wrapper::before {
+      /* Hafif saha çizgisi efekti */
+      content: "";
+      position: absolute;
+      inset: 4%;
+      border-radius: 16px;
+      border: 1px dashed rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+    }
+
+    #bracket-container {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 520px;
+    }
+
+    .round-column {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 110px;
+      max-width: 140px;
+    }
+
+    .round-title {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+      opacity: 0.85;
+    }
+
+    .round-column.side-center .round-title {
+      font-size: 13px;
+    }
+
+    .matches {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+    }
+
+    /* Çeyrek finalde (round-2) kutular bir önceki 4 maçın ortasına gelsin */
+    .matches.round-2 {
+      justify-content: space-around;
+    }
+
+    /* Yarı final (round-3) ve final (round-4) dikeyde tam ortalansın */
+    .matches.round-3,
+    .matches.round-4 {
+      justify-content: center;
+    }
+
+    .match {
+      background: radial-gradient(circle at 10% 0%, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.7));
+      border-radius: 16px;
+      padding: 6px 6px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+
+    .match::before {
+      /* Portakal kabuğu dokusu gibi hafif noise */
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      opacity: 0.16;
+      background-image: radial-gradient(
+        circle at 0 0,
+        rgba(255, 255, 255, 0.25),
+        transparent 40%
+      );
+      mix-blend-mode: soft-light;
+      pointer-events: none;
+    }
+
+    .slot {
+      position: relative;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 1;
+    }
+
+    .slot + .slot {
+      margin-top: 4px;
+    }
+
+    .slot::after {
+      content: "🍊";
+      font-size: 12px;
+      opacity: 0.7;
+    }
+
+    .slot.slot-empty {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .slot.slot-empty::after {
+      content: "";
+    }
+
+    .slot span.name {
+      flex: 1;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+
+    .slot-winner {
+      background: linear-gradient(135deg, #ffb347, #ff7b00);
+      color: #211000;
+      font-weight: 600;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5),
+        0 0 18px rgba(255, 124, 0, 0.6);
+    }
+
+    .slot-winner::after {
+      content: "✅";
+      opacity: 1;
+    }
+
+    .winner-label {
+      font-size: 10px;
+      opacity: 0.9;
+      padding: 0 3px 1px;
+      min-height: 13px;
+    }
+
+    .winner-label::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 4px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ffb347, #ff7b00);
+      vertical-align: middle;
+    }
+
+    .winner-label:empty::before {
+      display: none;
+    }
+
+    /* Editör modal */
+    .editor-modal,
+    .champion-popup {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      z-index: 100;
+    }
+
+    .editor-modal.visible,
+    .champion-popup.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .editor-inner {
+      width: min(420px, 90vw);
+      background: radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.9));
+      border-radius: 18px;
+      padding: 14px 16px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 16px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .editor-inner h2 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .editor-inner p {
+      margin: 0 0 8px;
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    #candidatesTextarea {
+      width: 100%;
+      min-height: 220px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 9px;
+      font-size: 12px;
+      resize: vertical;
+      outline: none;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fdfdfd;
+      font-family: inherit;
+    }
+
+    #candidatesTextarea:focus {
+      border-color: rgba(255, 178, 56, 0.9);
+      box-shadow: 0 0 0 1px rgba(255, 178, 56, 0.8);
+    }
+
+    .editor-actions {
+      margin-top: 8px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    /* Şampiyon popup */
+    .champion-popup .popup-inner {
+      width: min(320px, 90vw);
+      background: radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.16), #0b1a11);
+      border-radius: 18px;
+      padding: 14px 16px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .champion-popup .popup-inner::before {
+      /* Konfeti hissi */
+      content: "🎉🎉🎉";
+      position: absolute;
+      top: -8px;
+      left: 10px;
+      right: 10px;
+      text-align: center;
+      font-size: 18px;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    .popup-title {
+      margin-top: 10px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .popup-body {
+      margin-top: 4px;
+      font-size: 14px;
+    }
+
+    .popup-body .champion-name {
+      font-weight: 700;
+      color: #ffca63;
+    }
+
+    .popup-emoji {
+      margin-top: 6px;
+      font-size: 22px;
+    }
+
+    .popup-actions {
+      margin-top: 8px;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Animasyon */
+    .champion-popup.visible .popup-inner {
+      animation: pop-bounce 0.85s ease-out;
+    }
+
+    @keyframes pop-bounce {
+      0% {
+        transform: scale(0.5) translateY(40px);
+        opacity: 0;
+      }
+      60% {
+        transform: scale(1.05) translateY(0);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    /* Küçük ekranlar için: ufak yazı/stack */
+    @media (max-width: 900px) {
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .controls {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      #bracket-wrapper {
+        padding: 10px;
+      }
+
+      .round-column {
+        min-width: 90px;
+      }
+
+      .slot {
+        font-size: 10px;
+      }
+
+      .winner-label {
+        font-size: 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="title-block">
+        <h1>
+          <span class="logo-emoji">🍊</span>
+          Portakal Futbol
+        </h1>
+        <p class="subtitle">Otomatik Portakal • Turnuva Bracket Sistemi</p>
+      </div>
+      <div class="controls">
+        <div class="champion-banner" id="champion-banner">
+          Henüz şampiyon yok
+        </div>
+        <div class="controls-group">
+          <button id="editCandidatesBtn">
+            <span class="emoji">✏️</span>
+            Adayları Düzenle
+          </button>
+          <button id="resetBtn">
+            <span class="emoji">♻️</span>
+            Sıfırla
+          </button>
+          <button id="shuffleBtn">
+            <span class="emoji">🎲</span>
+            Karıştır (Kura)
+          </button>
+        </div>
+        <div class="controls-group">
+          <button id="reseedR32Btn">
+            <span class="emoji">🔁</span>
+            Son 16 için yeni kura
+          </button>
+          <button id="reseedR16Btn">
+            <span class="emoji">🔁</span>
+            Çeyrek final için yeni kura
+          </button>
+          <button id="reseedQFBtn">
+            <span class="emoji">🔁</span>
+            Yarı final için yeni kura
+          </button>
+          <button id="reseedSFBtn">
+            <span class="emoji">🔁</span>
+            Final için yeni kura
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div id="bracket-wrapper">
+        <div id="bracket-container">
+          <!-- JS ile dolduruluyor -->
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Aday düzenleme penceresi -->
+  <div id="editor-modal" class="editor-modal">
+    <div class="editor-inner">
+      <h2><span>⚙️</span> Aday Listesini Düzenle</h2>
+      <p>Her satıra bir aday yaz. Maksimum 32 aday kullanılır.</p>
+      <textarea id="candidatesTextarea"></textarea>
+      <div class="editor-actions">
+        <button id="editorCancelBtn">Vazgeç</button>
+        <button id="editorSaveBtn" class="primary">
+          <span class="emoji">💾</span>
+          Kaydet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Şampiyon kutlama penceresi -->
+  <div id="champion-popup" class="champion-popup">
+    <div class="popup-inner">
+      <div class="popup-title">Şampiyon 🎉</div>
+      <div class="popup-body">
+        <span class="champion-name"></span>
+      </div>
+      <div class="popup-emoji">🏆🍊⚽</div>
+      <div class="popup-actions">
+        <button id="closeChampionBtn">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- BRACKET VERİ YAPISI ---
+
+    const NUM_ROUNDS = 5; // Son 32, Son 16, ÇF, YF, Final
+    const matchesPerRound = [16, 8, 4, 2, 1];
+    const roundNames = [
+      "Son 32",
+      "Son 16",
+      "Çeyrek Final",
+      "Yarı Final",
+      "Final",
+    ];
+
+    // Varsayılan aday isimleri
+    let seeds = Array.from({ length: 32 }, (_, i) => `Aday ${i + 1}`);
+
+    // Her maç için kazanan ismi
+    let winners = matchesPerRound.map((count) =>
+      Array(count).fill(null)
+    );
+
+    // Her tur için varsayılan sıra (0,1,2,...)
+    const defaultOrders = [];
+    for (let r = 0; r < NUM_ROUNDS - 1; r++) {
+      const count = matchesPerRound[r];
+      defaultOrders[r] = Array.from({ length: count }, (_, i) => i);
+    }
+
+    // Her turdan SONRAKİ tura geçerken kullanılacak kura sıraları.
+    let bracketOrder = defaultOrders.map(() => null);
+
+    // Şampiyon adı
+    let championName = null;
+
+    // --- YARDIMCI FONKSİYONLAR ---
+
+    function buildPlayersGrid() {
+      // players[round][matchIndex][slotIndex]
+      const players = [];
+
+      // Round 0 (Son 32): direkt seeds'ten
+      const r0Matches = matchesPerRound[0];
+      players[0] = [];
+      for (let m = 0; m < r0Matches; m++) {
+        players[0][m] = [
+          seeds[2 * m] || "",
+          seeds[2 * m + 1] || "",
+        ];
+      }
+
+      // Sonraki turlarda isimler, winners + bracketOrder'a göre gelir
+      for (let r = 0; r < NUM_ROUNDS - 1; r++) {
+        const prevWinners = winners[r];
+        const order = bracketOrder[r] || defaultOrders[r];
+        const nextMatchCount = matchesPerRound[r + 1];
+        const nextPlayers = Array.from(
+          { length: nextMatchCount },
+          () => ["", ""]
+        );
+
+        order.forEach((winnerIndex, idx) => {
+          const name = prevWinners[winnerIndex] || "";
+          const matchIndex = Math.floor(idx / 2);
+          const slotIndex = idx % 2;
+          nextPlayers[matchIndex][slotIndex] = name;
+        });
+
+        players[r + 1] = nextPlayers;
+      }
+
+      return players;
+    }
+
+    function resetResults(keepOrders = true) {
+      winners = matchesPerRound.map((count) =>
+        Array(count).fill(null)
+      );
+      if (!keepOrders) {
+        bracketOrder = defaultOrders.map(() => null);
+      }
+      championName = null;
+      hideChampionPopup();
+      renderBracket();
+    }
+
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function shuffleSeeds() {
+      seeds = shuffleArray(seeds);
+      resetResults(false);
+    }
+
+    function reseedNextRound(fromRoundIndex) {
+      const roundName = roundNames[fromRoundIndex];
+      const nextRoundName = roundNames[fromRoundIndex + 1];
+
+      const prevWinners = winners[fromRoundIndex];
+      const incomplete = prevWinners.some((name) => !name);
+
+      if (incomplete) {
+        alert(
+          `${roundName} turundaki tüm maçların kazananlarını seçmeden ` +
+          `${nextRoundName} için yeni kura çekemezsin.`
+        );
+        return;
+      }
+
+      // Kazanan indexlerini (0..N-1) karıştır.
+      const len = prevWinners.length;
+      const indices = [];
+      for (let i = 0; i < len; i++) indices.push(i);
+      const shuffledIndices = shuffleArray(indices);
+
+      // Bu turdan sonraki tur için sıralamayı kaydediyoruz.
+      bracketOrder[fromRoundIndex] = shuffledIndices;
+
+      // Bu turdan SONRAKİ tüm turların kazananlarını sıfırlıyoruz.
+      for (let r = fromRoundIndex + 1; r < NUM_ROUNDS; r++) {
+        winners[r] = new Array(matchesPerRound[r]).fill(null);
+      }
+      championName = null;
+      hideChampionPopup();
+      renderBracket();
+    }
+
+    // --- RENDER ---
+
+    function renderBracket() {
+      const container = document.getElementById("bracket-container");
+      container.innerHTML = "";
+
+      const players = buildPlayersGrid();
+
+      // Sol -> Final -> Sağ simetrik kolon sıralaması
+      const columnConfigs = [
+        { roundIndex: 0, side: "left", title: "Son 32" },
+        { roundIndex: 1, side: "left", title: "Son 16" },
+        { roundIndex: 2, side: "left", title: "Çeyrek Final" },
+        { roundIndex: 3, side: "left", title: "Yarı Final" },
+        { roundIndex: 4, side: "center", title: "Final" },
+        { roundIndex: 3, side: "right", title: "Yarı Final" },
+        { roundIndex: 2, side: "right", title: "Çeyrek Final" },
+        { roundIndex: 1, side: "right", title: "Son 16" },
+        { roundIndex: 0, side: "right", title: "Son 32" },
+      ];
+
+      columnConfigs.forEach((cfg) => {
+        const roundIndex = cfg.roundIndex;
+        const matchCount = matchesPerRound[roundIndex];
+
+        const col = document.createElement("div");
+        col.className = `round-column side-${cfg.side}`;
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "round-title";
+        titleEl.textContent = cfg.title;
+        col.appendChild(titleEl);
+
+        const matchesEl = document.createElement("div");
+        matchesEl.className = "matches";
+        // round index'i sınıf olarak ekliyoruz: round-0, round-1, ...
+        matchesEl.classList.add(`round-${roundIndex}`);
+
+        let startIdx = 0;
+        let endIdx = matchCount;
+
+        if (cfg.side === "left") {
+          endIdx = matchCount / 2;
+        } else if (cfg.side === "right") {
+          startIdx = matchCount / 2;
+        }
+
+        for (let m = startIdx; m < endIdx; m++) {
+          const matchEl = document.createElement("div");
+          matchEl.className = "match";
+
+          const matchPlayers = players[roundIndex][m] || ["", ""];
+
+          matchPlayers.forEach((name, slotIndex) => {
+            const slotEl = document.createElement("div");
+            slotEl.className = "slot";
+
+            if (!name) {
+              slotEl.classList.add("slot-empty");
+            }
+
+            slotEl.dataset.round = String(roundIndex);
+            slotEl.dataset.match = String(m);
+            slotEl.dataset.slot = String(slotIndex);
+            slotEl.dataset.name = name || "";
+
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "name";
+            nameSpan.textContent = name || "—";
+
+            slotEl.appendChild(nameSpan);
+
+            const winnerName = winners[roundIndex][m];
+            if (winnerName && winnerName === name) {
+              slotEl.classList.add("slot-winner");
+            }
+
+            matchEl.appendChild(slotEl);
+          });
+
+          const winnerLabel = document.createElement("div");
+          winnerLabel.className = "winner-label";
+          const wName = winners[roundIndex][m];
+          winnerLabel.textContent = wName ? `Kazanan: ${wName}` : "";
+          matchEl.appendChild(winnerLabel);
+
+          matchesEl.appendChild(matchEl);
+        }
+
+        col.appendChild(matchesEl);
+        container.appendChild(col);
+      });
+
+      // Şampiyon güncelle
+      const lastRoundIndex = NUM_ROUNDS - 1;
+      const finalWinner = winners[lastRoundIndex][0];
+      const banner = document.getElementById("champion-banner");
+
+      if (finalWinner) {
+        banner.textContent = `Şampiyon: ${finalWinner} 🏆🍊`;
+        if (championName !== finalWinner) {
+          championName = finalWinner;
+          showChampionPopup(finalWinner);
+        }
+      } else {
+        banner.textContent = "Henüz şampiyon yok";
+        championName = null;
+        hideChampionPopup();
+      }
+    }
+
+    // --- CLICK HANDLER ---
+
+    function onBracketClick(event) {
+      const slotEl = event.target.closest(".slot");
+      if (!slotEl) return;
+
+      const name = slotEl.dataset.name || "";
+      if (!name) return; // Boş slotlara tıklanmasın
+
+      const roundIndex = parseInt(slotEl.dataset.round, 10);
+      const matchIndex = parseInt(slotEl.dataset.match, 10);
+
+      const currentWinner = winners[roundIndex][matchIndex];
+
+      if (currentWinner === name) {
+        // Aynı kazanana tekrar tıklarsa maçı sıfırla
+        winners[roundIndex][matchIndex] = null;
+      } else {
+        // Yeni kazanan
+        winners[roundIndex][matchIndex] = name;
+      }
+
+      // Bu turdan sonraki tüm turları sıfırla
+      for (let r = roundIndex + 1; r < NUM_ROUNDS; r++) {
+        winners[r] = new Array(matchesPerRound[r]).fill(null);
+      }
+      championName = null;
+      hideChampionPopup();
+
+      renderBracket();
+    }
+
+    // --- MODAL / POPUP ---
+
+    function openEditorModal() {
+      const modal = document.getElementById("editor-modal");
+      const textarea = document.getElementById("candidatesTextarea");
+      textarea.value = seeds.join("\n");
+      modal.classList.add("visible");
+    }
+
+    function closeEditorModal() {
+      const modal = document.getElementById("editor-modal");
+      modal.classList.remove("visible");
+    }
+
+    function saveCandidatesFromModal() {
+      const textarea = document.getElementById("candidatesTextarea");
+      let lines = textarea.value
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+
+      if (lines.length === 0) {
+        alert("En az 1 aday girmelisin. (Toplam 32'ye kadar.)");
+        return;
+      }
+
+      if (lines.length > 32) {
+        lines = lines.slice(0, 32);
+      }
+
+      while (lines.length < 32) {
+        lines.push(`Aday ${lines.length + 1}`);
+      }
+
+      seeds = lines;
+      resetResults(false);
+      closeEditorModal();
+    }
+
+    function showChampionPopup(name) {
+      const popup = document.getElementById("champion-popup");
+      const span = popup.querySelector(".champion-name");
+      span.textContent = name;
+      popup.classList.add("visible");
+    }
+
+    function hideChampionPopup() {
+      const popup = document.getElementById("champion-popup");
+      popup.classList.remove("visible");
+    }
+
+    // --- INIT ---
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const bracketContainer = document.getElementById("bracket-container");
+      bracketContainer.addEventListener("click", onBracketClick);
+
+      // Üst butonlar
+      document
+        .getElementById("editCandidatesBtn")
+        .addEventListener("click", openEditorModal);
+      document
+        .getElementById("resetBtn")
+        .addEventListener("click", () => resetResults(true));
+      document
+        .getElementById("shuffleBtn")
+        .addEventListener("click", shuffleSeeds);
+
+      // Kura butonları
+      document
+        .getElementById("reseedR32Btn")
+        .addEventListener("click", () => reseedNextRound(0));
+      document
+        .getElementById("reseedR16Btn")
+        .addEventListener("click", () => reseedNextRound(1));
+      document
+        .getElementById("reseedQFBtn")
+        .addEventListener("click", () => reseedNextRound(2));
+      document
+        .getElementById("reseedSFBtn")
+        .addEventListener("click", () => reseedNextRound(3));
+
+      // Editör modal butonları
+      document
+        .getElementById("editorCancelBtn")
+        .addEventListener("click", closeEditorModal);
+      document
+        .getElementById("editorSaveBtn")
+        .addEventListener("click", saveCandidatesFromModal);
+
+      // Şampiyon popup kapatma
+      document
+        .getElementById("closeChampionBtn")
+        .addEventListener("click", hideChampionPopup);
+
+      renderBracket();
+    });
+  </script>
+</body>
+</html>
